@@ -127,3 +127,114 @@ Además, su modelo asíncrono resulta adecuado para una aplicación web con oper
 ## Conclusión
 La combinación de **MongoDB + Node.js** se consideró la mejor opción para este proyecto por su equilibrio entre simplicidad, flexibilidad y rapidez de desarrollo.  
 Aunque **SQL**, **Neo4j** y **Spring** ofrecen ventajas en otros contextos, no aportaban una mejora suficiente para justificar su mayor complejidad en este caso.
+
+# ADR 002: Selección de JWT para autenticación y gestión de sesiones
+
+## Estado
+Aceptada
+
+## Contexto
+La aplicación requiere un mecanismo de autenticación que permita:
+- Registrar usuarios de forma sencilla.
+- Mantener sesiones activas de manera eficiente.
+- Escalar sin depender de almacenamiento de sesión en el servidor.
+- Integrarse fácilmente con una API basada en Node.js.
+
+Se evaluaron distintas alternativas:
+- Autenticación basada en sesiones tradicionales (cookies + sesión en servidor).
+- Uso de estándares como OAuth 2.0.
+- Uso de tokens mediante JWT (JSON Web Tokens).
+
+## Decisión
+Se decidió utilizar JWT (JSON Web Tokens) para la autenticación y gestión de sesiones de usuario, descartando el uso de sesiones tradicionales y OAuth como solución principal.
+
+## Tecnologías consideradas
+
+### 1. JWT (JSON Web Tokens)
+**Razones para elegirlo:**
+- Permite una autenticación stateless (sin estado en servidor).
+- Facilita la escalabilidad horizontal sin necesidad de sincronizar sesiones.
+- Integración sencilla con APIs REST.
+- Bajo overhead en comparación con soluciones más complejas.
+
+**Ventajas:**
+- No requiere almacenamiento de sesión en el backend.
+- Fácil de usar en arquitecturas distribuidas o con microservicios.
+- Compatible con frontend modernos (SPA).
+- Permite incluir información del usuario en el propio token.
+
+**Inconvenientes:**
+- Revocación de tokens más compleja.
+- Riesgo si no se gestionan correctamente (expiración, firma, almacenamiento).
+- El tamaño del token puede crecer si se incluyen muchos datos.
+
+---
+
+### 2. OAuth 2.0
+**Razones para no elegirlo como opción principal:**
+- Está diseñado principalmente para delegación de acceso entre servicios, no para autenticación simple interna.
+- Introduce complejidad innecesaria para el alcance del proyecto.
+- Requiere configuración adicional (proveedores, flujos de autorización, scopes).
+
+**Ventajas evaluadas:**
+- Estándar ampliamente adoptado.
+- Ideal para login con terceros (Google, Facebook, etc.).
+- Mayor control de permisos y scopes.
+
+**Motivos de descarte:**
+- Sobredimensionado para un sistema de autenticación propio.
+- Aumenta la complejidad de implementación y mantenimiento.
+- No aporta beneficios claros en un sistema cerrado como el del juego/aplicación.
+
+---
+
+### 3. Sesiones tradicionales (cookies + servidor)
+**Razones para no elegirlas:**
+- Requieren almacenamiento de estado en el servidor (memoria, Redis, etc.).
+- Dificultan la escalabilidad horizontal.
+- Mayor acoplamiento entre cliente y servidor.
+
+**Ventajas evaluadas:**
+- Simples de implementar en aplicaciones monolíticas.
+- Buen soporte en frameworks tradicionales.
+
+**Motivos de descarte:**
+- Menor escalabilidad.
+- Mayor complejidad en despliegues distribuidos.
+- No alineado con una arquitectura basada en APIs stateless.
+
+---
+
+## Justificación de la decisión
+
+### Por qué JWT frente a OAuth
+Se eligió JWT porque:
+- El sistema no necesita delegación de acceso entre terceros, que es el principal objetivo de OAuth.
+- JWT cubre perfectamente el caso de autenticación simple de usuarios propios.
+- Reduce significativamente la complejidad de implementación.
+- Permite un flujo más directo: login → emisión de token → uso en cada request.
+
+En cambio, OAuth introduce múltiples flujos (authorization code, implicit, etc.) que no aportan valor en este contexto.
+
+### Por qué JWT frente a sesiones tradicionales
+JWT permite:
+- Mantener una arquitectura stateless, coherente con el uso de Node.js y APIs REST.
+- Escalar fácilmente sin necesidad de almacenar sesiones.
+- Simplificar la infraestructura (no Redis, no sticky sessions).
+
+## Consecuencias
+
+### Positivas
+- Sistema de autenticación ligero y eficiente.
+- Escalabilidad horizontal sencilla.
+- Menor complejidad en infraestructura.
+- Buena integración con frontend moderno.
+
+### Negativas
+- Gestión de logout e invalidación más compleja.
+- Necesidad de implementar expiración y refresh tokens.
+- Mayor responsabilidad en la seguridad del lado cliente (almacenamiento del token).
+
+## Conclusión
+El uso de JWT se consideró la mejor opción para este proyecto por su simplicidad, eficiencia y alineación con una arquitectura stateless.  
+Aunque OAuth 2.0 es más potente y flexible, su complejidad no está justificada en este caso, donde se requiere únicamente autenticación de usuarios propios dentro del sistema.
