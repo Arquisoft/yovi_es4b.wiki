@@ -336,6 +336,109 @@ Use Prometheus for metrics and Grafana for visualization.
 - Additional setup complexity
 - Extra infrastructure components
 
+## ADR-10: TLS Termination at the Edge with Caddy
+
+**Status:** Accepted
+
+### Context
+
+The platform was originally exposed over plain HTTP. The deployment target is a single Ubuntu VM with Docker Compose, and the system needed HTTPS with minimal operational overhead and no changes to internal service code.
+
+### Decision
+
+Use Caddy as the public-facing reverse proxy to terminate TLS and forward traffic to the internal gateway over the Docker network.
+
+### Alternatives Considered
+
+- **TLS directly in the Node.js gateway:** Couples TLS concerns to application code, complicates certificate renewal, and requires manual handling of ACME protocols. Discarded to preserve separation between edge security and business logic.
+- **Nginx + Certbot:** Widely used and well-documented, but requires separate Certbot configuration, cron-based renewal, and more manual setup. Discarded in favour of a solution with automatic certificate lifecycle management out of the box.
+- **Traefik:** Capable and Docker-native, but more complex to configure for a single-VM setup with no orchestrator. The operational overhead was not justified at this scale.
+- **Caddy:** Automatic certificate provisioning and renewal via ACME, secure defaults, simple declarative configuration. Selected option.
+
+### Rationale
+
+Caddy was selected because it provides automatic certificate provisioning and renewal with minimal configuration, keeps TLS concerns separated from application logic, and is well-suited to a single-VM Docker Compose deployment. It reduces both the time to ship HTTPS and the ongoing operational burden.
+
+### Consequences
+
+**Positive:**
+- Automated certificate lifecycle with no manual renewal
+- Clean separation between edge security and application routing
+- Faster HTTPS rollout with less custom code
+
+**Negative:**
+- One additional infrastructure component to operate
+- Certificate issuance depends on ACME reachability and correct DNS resolution
+
+---
+
+## ADR-11: Public Domain Resolution with DuckDNS
+
+**Status:** Accepted
+
+### Context
+
+The system is deployed on a VM where managing a custom domain adds cost and friction for an academic or prototyping environment. A stable public hostname is required for TLS certificate issuance via ACME.
+
+### Decision
+
+Use a DuckDNS hostname as the public domain for the application.
+
+### Alternatives Considered
+
+- **Custom paid domain with static IP:** Provides full control and branding, but introduces registration cost and DNS management overhead. Not justified for the current deployment context.
+- **Raw IP access:** No DNS dependency, but incompatible with ACME-based certificate issuance, which requires a resolvable domain name. Discarded.
+- **DuckDNS:** Free, fast to set up, and fully compatible with ACME certificate workflows. Selected option.
+
+### Rationale
+
+DuckDNS was selected primarily because it is free, which is the decisive factor in an academic or prototyping context. It also integrates cleanly with ACME-based certificate issuance (used by Caddy in ADR-10) and eliminates the need for manual DNS edits when the VM's IP changes.
+
+### Consequences
+
+**Positive:**
+- Zero cost
+- Stable public hostname compatible with automated HTTPS provisioning
+- No manual DNS edits required on IP changes
+
+**Negative:**
+- External dependency on DuckDNS availability
+- No custom branding; not suitable for a production product
+
+---
+
+## ADR-12: Mandatory HTTP to HTTPS Redirection
+
+**Status:** Accepted
+
+### Context
+
+After enabling HTTPS via Caddy (ADR-10), plain HTTP access remained possible. Allowing both protocols in parallel increases the risk of insecure usage and inconsistent canonical URLs.
+
+### Decision
+
+Enforce permanent 301 redirection from HTTP to HTTPS at the edge.
+
+### Alternatives Considered
+
+- **Keep HTTP and HTTPS in parallel:** Avoids redirect overhead but leaves an insecure entry point open. Discarded.
+- **Temporary redirect (302):** Functionally equivalent in the short term but does not signal permanence to browsers or CDNs, undermining long-term caching and canonical URL behaviour. Discarded.
+
+### Rationale
+
+A permanent redirect is the standard approach to enforce encrypted transport, establish a single canonical URL scheme, and let browsers cache the redirect to reduce future latency. The configuration cost is trivial within Caddy.
+
+### Consequences
+
+**Positive:**
+- All traffic encrypted in transit
+- Consistent URL scheme across frontend and API
+- Browsers cache the redirect, reducing future plaintext requests
+
+**Negative:**
+- Legacy clients expecting plain HTTP will fail without warning
+- Reverting to mixed-protocol access requires an explicit configuration change
+
 ---
 
 ## Conclusion
