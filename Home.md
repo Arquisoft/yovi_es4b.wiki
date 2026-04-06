@@ -1,3 +1,3 @@
 Welcome to the yovi_es4b wiki!
 
-[Architecture Decisions](https://github.com/Arquisoft/yovi_es4b/wiki/Registro-de-decisiones-arquitect%C3%B3nicas)
+[Architecture Decisions Record](https://github.com/Arquisoft/yovi_es4b/wiki/Registro-de-decisiones-arquitect%C3%B3nicas)
